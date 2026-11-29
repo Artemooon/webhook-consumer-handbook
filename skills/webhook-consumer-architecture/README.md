@@ -9,6 +9,7 @@ Practical patterns for building production-ready webhook consumers.
   - [SSL/TLS Certificates](#ssltls-certificates)
   - [Validating Webhook Payloads](#validating-webhook-payloads)
   - [Reliable Processing](#reliable-processing)
+    - [Durable Acceptance Before Acknowledgment](#durable-acceptance-before-acknowledgment)
   - [Idempotent Webhook Consumer Execution](#idempotent-webhook-consumer-execution)
   - [Consistent Application State](#consistent-application-state)
   - [Recoverable Processing](#recoverable-processing)
@@ -83,7 +84,7 @@ If payload validation fails, the consumer should usually return a client error s
 
 The exact retry behavior depends on the webhook provider. Some providers retry on any non-`2xx` response, while others only retry on specific status codes. Even so, malformed payloads are usually permanent failures rather than temporary ones, so `4xx` responses are a better fit than `5xx` responses when the request body does not match the expected contract.
 
-Temporary internal problems, such as database outages or downstream service failures, should still return `5xx` responses so the provider can retry later.
+Before acknowledgment, temporary internal problems such as database outages should return `5xx` responses so the provider can retry according to its policy. After a `2xx` response, the consumer must handle processing failures itself.
 
 ## Reliable Processing
 
@@ -92,8 +93,8 @@ Reliable webhook handling starts with keeping the request path short and predict
 A practical pattern is:
 
 - **Authenticate and validate early**: Reject invalid or unauthenticated requests before they enter the processing flow.
-- **Persist or enqueue quickly**: Store the event or hand it off to a background job as soon as possible.
-- **Return a fast response**: Send a `2xx` response once the event has been accepted for processing, instead of waiting for all downstream work to finish.
+- **Persist or enqueue quickly**: Durably store the event or hand it off to a durable queue as soon as possible.
+- **Return a fast response**: Send a `2xx` response once the event has been durably accepted for processing, instead of waiting for all downstream work to finish.
 - **Process heavy work asynchronously**: Database updates, external API calls, emails, and other slow operations are usually better handled in a worker or background job.
 
 If the consumer keeps the HTTP request open while it performs slow business logic or waits on other APIs, timeouts become more likely and the chance of failure increases.
@@ -104,6 +105,34 @@ Not every failure should be retried. Validation errors, missing required fields,
 
 Partial failures should be handled explicitly. If one step succeeds but a later step fails, the consumer should record the state clearly and retry only the unfinished work instead of restarting the entire flow blindly.
 
+### Durable Acceptance Before Acknowledgment
+
+A `2xx` response means the consumer has taken responsibility for the event. Return it only after the event is durably stored or accepted by a queue with the durability guarantees your application needs.
+
+One approach is a **database inbox**:
+
+1. Authenticate the request and validate the payload before accepting it.
+2. Insert the event into an inbox table with a unique constraint on its provider-specific identity.
+3. Commit the transaction, then return `2xx`.
+4. Have a background worker claim and process the stored event.
+
+If the transaction fails, return an error so the provider can retry according to its delivery policy. If the commit succeeds but the response is lost, the provider may send the event again. The unique constraint identifies the existing event, allowing the consumer to acknowledge the duplicate while the worker processes the original record.
+
+An inbox record can include the provider, account ID, event ID, event type, payload, status, attempt count, receipt time, and next retry time. Scope the unique constraint to the provider's identity rules; for example, use `(provider, account_id, event_id)` if event IDs are unique within an account. Workers need a way to recover abandoned claims, such as a claim with an expiry time.
+
+The unique insert registers the event and checks for duplicates atomically. A separate check followed by an insert can race when duplicate deliveries arrive at the same time.
+
+Avoid saving an event to a database and then separately publishing a job to a queue without a recovery mechanism. A crash between those writes can leave a stored event with no job. Workers can poll the inbox directly, or the consumer can use a **transactional outbox**: write the event and an outgoing job record in the same database transaction, then have a separate process publish the job and retry failures.
+
+Both approaches still need idempotent workers. A worker may complete a side effect and crash before recording completion, so a retry must be safe.
+
+| Failure | Expected behavior |
+| --- | --- |
+| Storage fails before commit | Return an error; rely on the provider's retry policy. |
+| Commit succeeds but the response is lost | Recognize a repeated event and acknowledge it. |
+| A worker crashes during processing | Recover the abandoned claim and retry safely. |
+| Publishing an outbox job fails | Keep the outbox record pending and retry publishing. |
+
 ## Idempotent Webhook Consumer Execution
 
 Webhook providers may deliver the same event more than once. This can happen because of retries, network issues or provider-side wrong delivery. A webhook consumer should treat repeated delivery as a normal case.
@@ -113,13 +142,13 @@ The consumer should use an idempotency key to detect whether the same event has 
 A practical pattern is:
 
 - **Build a key from the event identity**: Use the provider event ID from the webhook payload.
-- **Store processed keys**: Keep the key in cache storage or database table.
-- **Discard duplicates safely**: If the same event arrives again and the key already exists, skip the business logic.
+- **Store event identities and status**: Use a durable store when accepted events must survive failures.
+- **Handle duplicates safely**: If the event already exists, avoid creating another work item while ensuring the original remains eligible for processing or recovery.
 - **Return a successful status for duplicates**: Respond with `200 OK` for already handled events so the provider does not keep retrying delivery because of a non-`2xx` status.
 
 This protects the system from duplicate side effects such as repeated inserts, duplicate emails or repeated billing actions.
 
-Cache-based deduplication can work well when the key lifetime matches the provider retry window.
+Cache-based deduplication can work for less critical cases when the key lifetime matches the provider retry window, but a cache key alone must not be treated as proof that processing completed.
 
 Idempotency should be checked as early as possible in the processing flow, before the consumer performs side effects or starts expensive downstream work.
 
@@ -186,5 +215,7 @@ Describe the system by what it does:
 - **Retry or replay when needed**
 
 Different teams will wire that flow differently. The guidance stays useful as long as those responsibilities are handled clearly and safely.
+
+Some steps can happen together. For example, an inbox insert with a unique constraint can register an event and check for duplicates atomically.
 
 That makes the handbook easier to reuse across stacks.

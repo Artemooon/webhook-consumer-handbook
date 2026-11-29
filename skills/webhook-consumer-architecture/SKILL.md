@@ -44,7 +44,7 @@ Do not treat these as slogans. Map them to concrete code paths, storage choices,
 
 - Verify the request before trusting headers or payloads.
 - Parse raw payloads into explicit DTOs, validator objects, or typed structs before business logic.
-- Keep the HTTP request path short. Persist or enqueue quickly. Push heavy work to background processing.
+- Keep the HTTP request path short. Durably persist or enqueue before returning `2xx`. Push heavy work to background processing.
 - Handle duplicate deliveries explicitly. Return `2xx` for already handled duplicates when that prevents useless retries.
 - Protect state transitions when multiple deliveries can touch the same resource.
 - Record retryable failures and make replay possible.
@@ -63,7 +63,7 @@ When building or refactoring a webhook flow, prefer this order:
 6. record the outcome
 7. retry or replay when needed
 
-If the real system combines some of these steps atomically, keep the responsibilities clear anyway.
+Some steps can happen atomically. For example, an inbox insert with a unique constraint can register an event and check for duplicates without a separate, race-prone check.
 
 ## Output Style
 
