@@ -28,6 +28,8 @@ Not all webhook providers follow standard-webhooks principles or follow them inc
 
 The main goal of this repository is to share common patterns and principles that can be applied in real projects that need webhook consumers.
 
+This handbook focuses on patterns you can apply to all webhook consumers.
+
 ## Design Goals
 
 These principles guide the handbook:
