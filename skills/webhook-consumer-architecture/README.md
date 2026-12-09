@@ -28,6 +28,8 @@ Not all webhook providers follow standard-webhooks principles or follow them inc
 
 The main goal of this repository is to share common patterns and principles that can be applied in real projects that need webhook consumers.
 
+This handbook focuses on patterns you can apply to all webhook consumers.
+
 ## Design Goals
 
 These principles guide the handbook:
@@ -163,6 +165,12 @@ Webhook providers do not always deliver events in order or one at a time. Protec
 
 This matters most when two webhook deliveries can race, such as payment updates, subscription changes, or inventory events.
 
+### Transactions and conditional writes
+
+If your database supports ACID transactions across the records you need to change, apply the state update and mark the event as processed in the same transaction. Use a row lock or an atomic conditional update to make sure another worker can't change the record between your check and write. The transaction keeps the writes together; the version check or transition rule decides whether the update should happen.
+
+Some NoSQL databases support transactions across records. If your database only guarantees atomic writes to one record, use a conditional write: for example, update the status only if the stored version is lower than the incoming version. When the update and the completion marker are in separate records and can't be written atomically, make the update safe to repeat. If the worker crashes after updating the status but before marking the event complete, a retry can see that the version was already applied and finish recording the outcome.
+
 ## Recoverable Processing
 
 Webhook processing should fail in a controlled way. If an event cannot be processed because of a temporary error, rate limit, downstream outage, or internal failure, it should stay visible and be retried instead of being silently dropped.
@@ -184,6 +192,27 @@ Webhook consumers should expose enough information to show what arrived, what ra
 
 This gives the team enough context to diagnose provider issues, investigate inconsistencies, and step in when a webhook flow goes wrong.
 
+### Example: tracing a webhook through a retry
+
+Write one structured log line for each important step. Use the same `source` (the provider integration) and `event_id` in the HTTP handler and the worker, so you can find the whole delivery in one search. For example:
+
+```jsonl
+{"timestamp":"2026-01-01T10:00:00Z","source":"billing","event_id":"evt_123","outcome":"accepted"}
+{"timestamp":"2026-01-01T10:00:02Z","source":"billing","event_id":"evt_123","outcome":"retry_scheduled","attempt":1,"error_type":"db_timeout","retry_in_seconds":30}
+{"timestamp":"2026-01-01T10:00:32Z","source":"billing","event_id":"evt_123","outcome":"completed","attempt":2,"duration_ms":42}
+```
+
+If support asks whether `evt_123` was processed, filter by `source` and `event_id` and sort by timestamp. This shows that the webhook was accepted, the first attempt timed out, and the second succeeded. Log the outcome after it happens. Use error categories instead of logging raw payloads, authorization headers, or secrets.
+
+### Example: sending logs to a central store
+
+Keep the webhook code the same across environments. In containers, write the JSON lines to stdout and configure the runtime or a collector to ship them:
+
+- **ECS and CloudWatch Logs**: Use the [`awslogs` log driver](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_awslogs.html) on both the HTTP and worker containers.
+- **Kubernetes and Elasticsearch**: Use [Elastic Agent's container logs integration](https://www.elastic.co/docs/reference/integrations/kubernetes/container-logs) to collect both workloads' logs and send them to Elasticsearch.
+
+Make sure the log pipeline parses the JSON fields so you can filter on them. Keep sending logs separate from acknowledging the webhook. Use the inbox or queue to check what still needs processing if logs are missing. For alerts, start with failed jobs and the age of the oldest pending delivery. Keep event IDs in logs rather than using them as metric labels.
+
 ## Provider-Agnostic Consumer Architecture
 
 Webhook providers rarely agree on authentication, headers, event names, retry behavior, or payload shape. A maintainable consumer should keep those differences at the edge and keep the rest of the system working with one internal event model.
@@ -199,6 +228,14 @@ That internal event should stay simple and predictable. In most systems it inclu
 After that, the rest of the system should process the event the same way no matter which provider sent it. This keeps provider parsing separate from webhook handling, and webhook handling separate from business logic.
 
 This structure is easier to extend and maintain. Adding a new provider usually means adding a new adapter, not rewriting the whole flow. If a provider changes its headers, payload fields, or event names, the change usually stays there.
+
+### Example: accepting payments from two providers
+
+Say your app accepts payments through two providers that send different webhook payloads. Start with what your app needs: an internal `PaymentSucceeded` event with `order_id`, `amount_minor`, and `currency`.
+
+Give each provider its own adapter. Each adapter reads its provider's payload, finds the matching order in your app, and converts the successful payment to the same internal event.
+
+The same handler receives `PaymentSucceeded` and marks the order as paid. It doesn't read either provider's payload. To support a third provider for the same payment flow, add an adapter and keep the handler as-is.
 
 ## Implementation-Agnostic Guidance
 
