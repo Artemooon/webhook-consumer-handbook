@@ -165,6 +165,12 @@ Webhook providers do not always deliver events in order or one at a time. Protec
 
 This matters most when two webhook deliveries can race, such as payment updates, subscription changes, or inventory events.
 
+### Transactions and conditional writes
+
+If your database supports ACID transactions across the records you need to change, apply the state update and mark the event as processed in the same transaction. Use a row lock or an atomic conditional update to make sure another worker can't change the record between your check and write. The transaction keeps the writes together; the version check or transition rule decides whether the update should happen.
+
+Some NoSQL databases support transactions across records. If your database only guarantees atomic writes to one record, use a conditional write: for example, update the status only if the stored version is lower than the incoming version. When the update and the completion marker are in separate records and can't be written atomically, make the update safe to repeat. If the worker crashes after updating the status but before marking the event complete, a retry can see that the version was already applied and finish recording the outcome.
+
 ## Recoverable Processing
 
 Webhook processing should fail in a controlled way. If an event cannot be processed because of a temporary error, rate limit, downstream outage, or internal failure, it should stay visible and be retried instead of being silently dropped.
