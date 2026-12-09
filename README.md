@@ -192,6 +192,27 @@ Webhook consumers should expose enough information to show what arrived, what ra
 
 This gives the team enough context to diagnose provider issues, investigate inconsistencies, and step in when a webhook flow goes wrong.
 
+### Example: tracing a webhook through a retry
+
+Write one structured log line for each important step. Use the same `source` (the provider integration) and `event_id` in the HTTP handler and the worker, so you can find the whole delivery in one search. For example:
+
+```jsonl
+{"timestamp":"2026-01-01T10:00:00Z","source":"billing","event_id":"evt_123","outcome":"accepted"}
+{"timestamp":"2026-01-01T10:00:02Z","source":"billing","event_id":"evt_123","outcome":"retry_scheduled","attempt":1,"error_type":"db_timeout","retry_in_seconds":30}
+{"timestamp":"2026-01-01T10:00:32Z","source":"billing","event_id":"evt_123","outcome":"completed","attempt":2,"duration_ms":42}
+```
+
+If support asks whether `evt_123` was processed, filter by `source` and `event_id` and sort by timestamp. This shows that the webhook was accepted, the first attempt timed out, and the second succeeded. Log the outcome after it happens. Use error categories instead of logging raw payloads, authorization headers, or secrets.
+
+### Example: sending logs to a central store
+
+Keep the webhook code the same across environments. In containers, write the JSON lines to stdout and configure the runtime or a collector to ship them:
+
+- **ECS and CloudWatch Logs**: Use the [`awslogs` log driver](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_awslogs.html) on both the HTTP and worker containers.
+- **Kubernetes and Elasticsearch**: Use [Elastic Agent's container logs integration](https://www.elastic.co/docs/reference/integrations/kubernetes/container-logs) to collect both workloads' logs and send them to Elasticsearch.
+
+Make sure the log pipeline parses the JSON fields so you can filter on them. Keep sending logs separate from acknowledging the webhook. Use the inbox or queue to check what still needs processing if logs are missing. For alerts, start with failed jobs and the age of the oldest pending delivery. Keep event IDs in logs rather than using them as metric labels.
+
 ## Provider-Agnostic Consumer Architecture
 
 Webhook providers rarely agree on authentication, headers, event names, retry behavior, or payload shape. A maintainable consumer should keep those differences at the edge and keep the rest of the system working with one internal event model.
