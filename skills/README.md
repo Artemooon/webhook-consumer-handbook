@@ -44,4 +44,4 @@ The skill is based on this repository's webhook guidance:
 - observability
 - provider-agnostic webhook architecture
 
-It also points to the language examples in `examples/python/django`, `examples/java/spring`, `examples/go/net-http` and `examples/node/express`.
+It also points to the language examples in `examples/python/django`, `examples/java/spring`, `examples/go/net-http`, `examples/node/express`, and `examples/php/laravel`.

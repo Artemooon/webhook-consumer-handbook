@@ -10,6 +10,7 @@ Use the code examples when you need stack-specific patterns:
 - [examples/java/spring](../examples/java/spring)
 - [examples/go/net-http](../examples/go/net-http)
 - [examples/node/express](../examples/node/express)
+- [examples/php/laravel](../examples/php/laravel)
 
 ## What To Optimize For
 

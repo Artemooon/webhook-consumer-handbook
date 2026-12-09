@@ -15,6 +15,7 @@ Use the examples folder when the user wants concrete code patterns:
 - [examples/java/spring](./examples/java/spring/README.md)
 - [examples/go/net-http](./examples/go/net-http/README.md)
 - [examples/node/express](./examples/node/express/README.md)
+- [examples/php/laravel](./examples/php/laravel/README.md)
 
 ## Core Model
 
