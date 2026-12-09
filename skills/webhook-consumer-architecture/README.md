@@ -229,6 +229,14 @@ After that, the rest of the system should process the event the same way no matt
 
 This structure is easier to extend and maintain. Adding a new provider usually means adding a new adapter, not rewriting the whole flow. If a provider changes its headers, payload fields, or event names, the change usually stays there.
 
+### Example: accepting payments from two providers
+
+Say your app accepts payments through two providers that send different webhook payloads. Start with what your app needs: an internal `PaymentSucceeded` event with `order_id`, `amount_minor`, and `currency`.
+
+Give each provider its own adapter. Each adapter reads its provider's payload, finds the matching order in your app, and converts the successful payment to the same internal event.
+
+The same handler receives `PaymentSucceeded` and marks the order as paid. It doesn't read either provider's payload. To support a third provider for the same payment flow, add an adapter and keep the handler as-is.
+
 ## Implementation-Agnostic Guidance
 
 The important part is the responsibility of each step, not the specific implementation.
