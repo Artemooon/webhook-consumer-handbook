@@ -5,8 +5,9 @@ Each language folder shows the same webhook patterns with short, reusable exampl
 - `python/django`
 - `java/spring`
 - `go/net-http`
+- [Node.js / Express](./node/express/README.md)
 
-Each folder includes:
+The examples cover these topics:
 
 - `authentication`
 - `validation`

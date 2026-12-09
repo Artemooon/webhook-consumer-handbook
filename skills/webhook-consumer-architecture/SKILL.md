@@ -14,6 +14,7 @@ Use the examples folder when the user wants concrete code patterns:
 - [examples/python/django](./examples/python/django/README.md)
 - [examples/java/spring](./examples/java/spring/README.md)
 - [examples/go/net-http](./examples/go/net-http/README.md)
+- [examples/node/express](./examples/node/express/README.md)
 
 ## Core Model
 
