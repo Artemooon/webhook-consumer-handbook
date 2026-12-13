@@ -46,7 +46,17 @@ sealed class SubscriptionProviderAdapter
     private static string Text(JsonElement parent, string name)
     {
         var value = Field(parent, name);
-        var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (value.ValueKind != JsonValueKind.String) throw new JsonException();
+        string? text;
+        try
+        {
+            text = value.GetString();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // JsonDocument can defer Unicode decoding until a field is read.
+            throw new JsonException("Invalid string encoding", ex);
+        }
         if (string.IsNullOrWhiteSpace(text) || text.Length > 255 || text.Contains('\0'))
             throw new JsonException();
         return text;

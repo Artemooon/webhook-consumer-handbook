@@ -62,6 +62,14 @@ sealed class SubscriptionWorker(Inbox inbox, ILogger<SubscriptionWorker> log, IM
         log.LogInformation(
             "{source} {event_id} {delivery_id} {outcome} {attempt} {duration_ms} {error_type} {retry_in_seconds}",
             snapshot.Source, snapshot.EventId, delivery.Id, outcome, delivery.Attempt, elapsed, error, delay);
-        duration.Record(elapsed, new KeyValuePair<string, object?>("outcome", outcome));
+        try
+        {
+            duration.Record(elapsed, new KeyValuePair<string, object?>("outcome", outcome));
+        }
+        catch (Exception)
+        {
+            // A listener runs synchronously. Its failure must not stop the worker.
+            log.LogWarning("Could not record webhook processing duration");
+        }
     }
 }

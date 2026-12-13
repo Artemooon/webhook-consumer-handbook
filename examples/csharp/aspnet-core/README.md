@@ -82,6 +82,15 @@ The inbox has one completed row. The projection has one active subscription
 at version 18. Send another event with ID `evt_2`, status `cancelled` and
 version 17. Both deliveries complete and the projection stays active at 18.
 
+To check string validation, send an event ID with an unpaired Unicode surrogate.
+Expect HTTP 400 and no new inbox row.
+
+```sh
+curl -i -u demo:local-test-only http://127.0.0.1:5080/webhooks/subscriptions \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"\uD800","event_type":"subscription.updated","content":{"id":"sub_1","customer_id":"cust_1","status":"active","version":19}}'
+```
+
 ## Retry, inspect and replay
 
 Transient database errors, including serialization failures and deadlocks,
@@ -89,6 +98,11 @@ schedule another attempt after 30, 60, 90 or 120 seconds. Five processing
 attempts exhaust the budget. A permanent database error moves the delivery
 directly to `failed`. If even recording the error fails, the lease expires.
 A claim after the last interrupted attempt records `lease_expired`.
+
+If the console queue fills, new log entries are dropped so a stalled collector
+cannot block acknowledgments or the worker. Use the inbox to confirm outcomes
+when logs are missing. A throwing metric listener loses the measurement and
+the worker continues.
 
 Collect JSON console output from each instance. Filter the structured log
 state by `source` and `event_id` to trace acceptance, duplicates, retries and

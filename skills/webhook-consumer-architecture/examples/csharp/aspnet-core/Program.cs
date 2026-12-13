@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Console;
 using System.Text.Json;
 using Npgsql;
 
@@ -8,6 +9,8 @@ builder.Logging.ClearProviders().AddJsonConsole(options =>
     options.TimestampFormat = "O";
     options.UseUtcTimestamp = true;
 });
+builder.Services.Configure<ConsoleLoggerOptions>(options =>
+    options.QueueFullMode = ConsoleLoggerQueueFullMode.DropWrite);
 builder.Services.AddSingleton(new SubscriptionProviderAdapter(builder.Configuration));
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(
     builder.Configuration.GetConnectionString("Inbox")
