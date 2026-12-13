@@ -4,13 +4,16 @@ Use this guide when building, reviewing, or refactoring webhook consumers in thi
 
 Read [README.md](../README.md) first. It defines the architecture and the design goals.
 
-Use the code examples when you need stack-specific patterns:
+Before implementing or reviewing a consumer, identify the project's language, framework, storage and job runner. Open the matching example below and read the source files for the behavior you are changing. If the stack differs, choose the closest pattern.
+
+Trace the request from verification to the durable write and the worker. Identify where the sender receives success, what prevents duplicate effects and how interrupted work resumes. Map those responsibilities to the project's existing components. Use the actual provider contract for authentication, identity and ordering. The sample database and queue are implementation choices. You can read the code without starting any services.
 
 - [examples/python/django](../examples/python/django)
 - [examples/java/spring](../examples/java/spring)
 - [examples/go/net-http](../examples/go/net-http)
 - [examples/node/express](../examples/node/express)
 - [examples/php/laravel](../examples/php/laravel)
+- [examples/csharp/aspnet-core](../examples/csharp/aspnet-core)
 
 ## What To Optimize For
 
