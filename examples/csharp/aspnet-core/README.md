@@ -1,7 +1,11 @@
 # ASP.NET Core / PostgreSQL
 
+The example assumes Basic authentication, a stable event ID and a version
+that increases per subscription. Adapt these to your sender's contract.
+If events lack an ordering key, reconcile with the authoritative record.
+
 Run a Minimal API and a hosted worker in one .NET 10 process. The example
-receives Chargebee `subscription_changed` snapshots for one site. PostgreSQL
+receives `subscription.updated` events from a fictional subscription provider. PostgreSQL
 is both the durable inbox and the work queue.
 
 ## Follow the request
@@ -10,11 +14,11 @@ is both the durable inbox and the work queue.
    endpoint, terminate HTTPS with a trusted certificate at Kestrel or a reverse
    proxy. Enforce the same size limit at the proxy, forward Authorization over
    a protected connection and keep the demo credentials local.
-2. [ChargebeeAdapter.cs](ChargebeeAdapter.cs) checks Basic credentials before
+2. [SubscriptionProviderAdapter.cs](SubscriptionProviderAdapter.cs) checks Basic credentials before
    parsing JSON. Bad credentials return 401. Invalid envelopes and malformed
    mapped events return 400. Other event types return 200. The adapter maps
-   `content.subscription` to a typed `SubscriptionSnapshot`. Its trusted source
-   identifies this site. Assign a distinct source to each integration or account.
+   `content` to a typed `SubscriptionSnapshot`. Its trusted source
+   identifies this integration. Assign a distinct source to each integration or account.
 3. [Inbox.cs](Inbox.cs) stores only the normalized fields needed for replay.
    A unique key on `(source, event_id)` in [schema.sql](schema.sql) makes a
    concurrent insert safe. The insert commits before 202. A duplicate returns
@@ -54,17 +58,17 @@ Npgsql connection string through your secret store if your setup differs.
 createdb webhook_demo
 psql -v ON_ERROR_STOP=1 -d webhook_demo -f schema.sql
 export ConnectionStrings__Inbox="Host=/var/run/postgresql;Database=webhook_demo;Username=$(whoami)"
-export Chargebee__Username=demo
-export Chargebee__Password=local-test-only
+export SubscriptionProvider__Username=demo
+export SubscriptionProvider__Password=local-test-only
 dotnet run --urls http://127.0.0.1:5080
 ```
 
 In a second shell, send this synthetic event twice:
 
 ```sh
-curl -i -u demo:local-test-only http://127.0.0.1:5080/webhooks/chargebee \
+curl -i -u demo:local-test-only http://127.0.0.1:5080/webhooks/subscriptions \
   -H 'Content-Type: application/json' \
-  -d '{"id":"evt_1","event_type":"subscription_changed","content":{"subscription":{"id":"sub_1","customer_id":"cust_1","status":"active","resource_version":18}}}'
+  -d '{"id":"evt_1","event_type":"subscription.updated","content":{"id":"sub_1","customer_id":"cust_1","status":"active","version":18}}'
 ```
 
 Expect 202 and then 200. After the worker runs, inspect the two tables:

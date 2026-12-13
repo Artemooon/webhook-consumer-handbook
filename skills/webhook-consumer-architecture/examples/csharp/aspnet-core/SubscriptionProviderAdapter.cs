@@ -3,16 +3,16 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-sealed class ChargebeeAdapter
+sealed class SubscriptionProviderAdapter
 {
     private readonly byte[] expected;
 
-    public ChargebeeAdapter(IConfiguration config)
+    public SubscriptionProviderAdapter(IConfiguration config)
     {
-        var user = config["Chargebee:Username"];
-        var password = config["Chargebee:Password"];
+        var user = config["SubscriptionProvider:Username"];
+        var password = config["SubscriptionProvider:Password"];
         if (string.IsNullOrEmpty(user) || user.Contains(':') || string.IsNullOrEmpty(password))
-            throw new InvalidOperationException("Configure Chargebee credentials");
+            throw new InvalidOperationException("Configure subscription provider credentials");
         expected = Encoding.ASCII.GetBytes(Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}")));
     }
 
@@ -27,10 +27,10 @@ sealed class ChargebeeAdapter
         using var document = await JsonDocument.ParseAsync(body, cancellationToken: ct);
         var envelope = document.RootElement;
         var eventId = Text(envelope, "id");
-        if (Text(envelope, "event_type") != "subscription_changed") return null;
+        if (Text(envelope, "event_type") != "subscription.updated") return null;
 
-        var subscription = Field(Field(envelope, "content"), "subscription");
-        var version = Field(subscription, "resource_version");
+        var subscription = Field(envelope, "content");
+        var version = Field(subscription, "version");
         if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt64(out var number) || number <= 0)
             throw new JsonException();
 

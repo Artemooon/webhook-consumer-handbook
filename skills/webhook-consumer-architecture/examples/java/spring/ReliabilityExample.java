@@ -20,11 +20,11 @@ public final class ReliabilityExample {
         this.authenticator = authenticator;
     }
 
-    @PostMapping("/webhooks/chargebee")
+    @PostMapping("/webhooks/subscriptions")
     public ResponseEntity<Void> receive(HttpServletRequest request, @RequestBody String rawBody) {
         authenticator.authenticate(request);
 
-        WebhookDelivery delivery = deliveryService.register("chargebee", request, rawBody);
+        WebhookDelivery delivery = deliveryService.register("subscription-provider", request, rawBody);
         jobPublisher.publish(delivery.getId());
 
         return ResponseEntity.accepted().build();

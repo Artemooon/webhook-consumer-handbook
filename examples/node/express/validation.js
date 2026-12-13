@@ -13,16 +13,16 @@ function normalizeSubscriptionEvent(body, eventTypes) {
   const eventType = eventTypes.get(eventName);
   if (!eventType) return null;
 
-  const subscription = body.content?.subscription;
-  const version = subscription?.resource_version;
+  const subscription = body.content;
+  const version = subscription?.version;
   if (!Number.isSafeInteger(version) || version < 1) {
-    throw new InvalidPayload('Expected a positive integer resource_version');
+    throw new InvalidPayload('Expected a positive integer version');
   }
   const payload = { resource_version: version };
   for (const field of ['id', 'customer_id', 'status']) {
     payload[field] = requiredString(subscription[field], field);
   }
-  return { provider: 'chargebee', eventId, eventType, resourceId: payload.id, payload };
+  return { provider: 'subscription-provider', eventId, eventType, resourceId: payload.id, payload };
 }
 
 module.exports = { InvalidPayload, normalizeSubscriptionEvent };

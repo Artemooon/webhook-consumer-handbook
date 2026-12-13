@@ -8,7 +8,7 @@ builder.Logging.ClearProviders().AddJsonConsole(options =>
     options.TimestampFormat = "O";
     options.UseUtcTimestamp = true;
 });
-builder.Services.AddSingleton(new ChargebeeAdapter(builder.Configuration));
+builder.Services.AddSingleton(new SubscriptionProviderAdapter(builder.Configuration));
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(
     builder.Configuration.GetConnectionString("Inbox")
     ?? throw new InvalidOperationException("Configure ConnectionStrings__Inbox")));
@@ -16,7 +16,7 @@ builder.Services.AddSingleton<Inbox>();
 builder.Services.AddHostedService<SubscriptionWorker>();
 
 var app = builder.Build();
-app.MapPost("/webhooks/chargebee", async (HttpContext http, ChargebeeAdapter adapter,
+app.MapPost("/webhooks/subscriptions", async (HttpContext http, SubscriptionProviderAdapter adapter,
     Inbox inbox, ILogger<Program> log, CancellationToken ct) =>
 {
     if (!adapter.Authenticate(http.Request))

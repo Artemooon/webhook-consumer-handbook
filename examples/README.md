@@ -1,6 +1,22 @@
 # Webhook Examples
 
-Each language folder shows the same webhook patterns with short, reusable examples.
+Each language folder uses a fictional subscription provider. The sample event
+below includes fields used by the different stacks. Adapt the adapter to the
+sender's authentication scheme, event identity and payload format.
+
+```json
+{
+  "id": "evt_1",
+  "event_type": "subscription.updated",
+  "content": {
+    "id": "sub_1",
+    "customer_id": "customer_1",
+    "plan_id": "plan_1",
+    "status": "active",
+    "version": 18
+  }
+}
+```
 
 - `python/django`
 - `java/spring`

@@ -5,7 +5,7 @@ const { registerDelivery } = require('./idempotency');
 const { InvalidPayload, normalizeSubscriptionEvent } = require('./validation');
 
 function mountWebhook(app, { username, password, eventTypes, db }) {
-  app.post('/webhooks/chargebee', basicAuth(username, password),
+  app.post('/webhooks/subscriptions', basicAuth(username, password),
     express.raw({ type: () => true, limit: '1mb', inflate: false }),
     async (req, res, next) => {
       let event;

@@ -17,7 +17,7 @@ func (h *WebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deliveryID, err := h.DeliveryService.Register(r.Context(), "chargebee", r.Header, rawBody)
+	deliveryID, err := h.DeliveryService.Register(r.Context(), "subscription-provider", r.Header, rawBody)
 	if err != nil {
 		http.Error(w, "failed to register delivery", http.StatusInternalServerError)
 		return

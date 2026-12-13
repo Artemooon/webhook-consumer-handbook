@@ -17,7 +17,7 @@ type NormalizedWebhookEvent struct {
 
 func NormalizeSubscriptionEvent(payload ProviderSubscriptionPayload, eventID, eventType string) NormalizedWebhookEvent {
 	return NormalizedWebhookEvent{
-		Provider:   "chargebee",
+		Provider:   "subscription-provider",
 		EventID:    eventID,
 		EventType:  eventType,
 		ResourceID: payload.ID,
