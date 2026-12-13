@@ -1,12 +1,16 @@
 # PHP / Laravel
 
-This example handles `subscription_changed` for one Chargebee site.
+The example assumes Basic authentication, a stable event ID and a version
+that increases per subscription. Adapt these to your sender's contract.
+If events lack an ordering key, reconcile with the authoritative record.
 
-1. [ChargebeeAdapter](app/Webhooks/ChargebeeAdapter.php) verifies Basic auth, validates the envelope and maps the subscription to a [SubscriptionSnapshot](app/Webhooks/SubscriptionSnapshot.php).
+This example handles `subscription.updated` from a fictional subscription provider.
+
+1. [SubscriptionProviderAdapter](app/Webhooks/SubscriptionProviderAdapter.php) verifies Basic auth, validates the envelope and maps the subscription to a [SubscriptionSnapshot](app/Webhooks/SubscriptionSnapshot.php).
 2. [SubscriptionInbox](app/Webhooks/SubscriptionInbox.php) atomically persists the snapshot and enqueues its job. The raw body is retained for inspection.
 3. [ProjectSubscription](app/Jobs/ProjectSubscription.php) loads the stored snapshot and updates the subscription status. Processing and replay use normalized fields.
 
-The adapter assigns the trusted source name `primary-billing` to this site. Assign
+The adapter assigns the trusted source name `primary-billing` to this integration. Assign
 each integration/account its own stable source name. The inbox keys deliveries by
 `(source, event_id)`; the projection keys records by `(source, subscription_id)`.
 The version comparison applies within one such record.
@@ -19,7 +23,7 @@ and copy the example files:
 
 ```sh
 cp -R "$example/app/." app/
-cp "$example/config/chargebee.php" config/
+cp "$example/config/subscriptions.php" config/
 cp "$example/routes/webhooks.php" routes/
 cp "$example"/database/migrations/*.php database/migrations/
 ```
@@ -43,8 +47,8 @@ DB_DATABASE=webhooks
 QUEUE_CONNECTION=database
 ```
 
-Set `DB_USERNAME`, `DB_PASSWORD`, `CHARGEBEE_WEBHOOK_USERNAME`, and
-`CHARGEBEE_WEBHOOK_PASSWORD` in the environment. Forward the Authorization header
+Set `DB_USERNAME`, `DB_PASSWORD`, `SUBSCRIPTION_WEBHOOK_USERNAME`, and
+`SUBSCRIPTION_WEBHOOK_PASSWORD` in the environment. Forward the Authorization header
 to PHP. Enforce a 1 MiB request body limit at the reverse proxy or web server
 before forwarding to PHP (for example, Nginx `client_max_body_size 1m;`).
 Laravel can read and decode JSON while constructing the request, before the
@@ -57,18 +61,18 @@ php artisan migrate
 php artisan queue:work database --queue=subscriptions
 ```
 
-When upgrading the previous single-site example, pause ingress and workers, copy
-the files, and run the migrations. Existing rows and previously serialized jobs
-belong to `primary-billing`. Restart the worker with `--queue=subscriptions,chargebee`
-to also consume old jobs (including retries from failed jobs).
+The migration is for fresh installs. If you already have the source-scoped
+`webhook_deliveries` and `webhook_subscription_status` tables, keep your existing
+migration history and skip copying the baseline migration. Keep the original
+source identifier for existing data. Drain any older queues before retiring them.
 
 For a local check, run `php artisan serve` in another terminal and send a
 synthetic event with the configured credentials:
 
 ```sh
-curl -i -u "$CHARGEBEE_WEBHOOK_USERNAME:$CHARGEBEE_WEBHOOK_PASSWORD" \
-  -H 'Content-Type: application/json' http://127.0.0.1:8000/webhooks/chargebee \
-  -d '{"id":"evt_demo","event_type":"subscription_changed","content":{"subscription":{"id":"sub_demo","customer_id":"cust_demo","status":"active","resource_version":1700000000000}}}'
+curl -i -u "$SUBSCRIPTION_WEBHOOK_USERNAME:$SUBSCRIPTION_WEBHOOK_PASSWORD" \
+  -H 'Content-Type: application/json' http://127.0.0.1:8000/webhooks/subscriptions \
+  -d '{"id":"evt_demo","event_type":"subscription.updated","content":{"id":"sub_demo","customer_id":"cust_demo","status":"active","version":18}}'
 ```
 
 ## Delivery and recovery

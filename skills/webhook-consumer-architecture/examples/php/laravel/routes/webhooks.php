@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\ChargebeeWebhookController;
+use App\Http\Controllers\SubscriptionWebhookController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/webhooks/chargebee', ChargebeeWebhookController::class);
+Route::post('/webhooks/subscriptions', SubscriptionWebhookController::class);

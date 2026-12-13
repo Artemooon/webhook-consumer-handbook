@@ -23,7 +23,7 @@ public final class ValidationExample {
         String eventType
     ) {
         return new NormalizedWebhookEvent(
-            "chargebee",
+            "subscription-provider",
             eventId,
             eventType,
             payload.id(),

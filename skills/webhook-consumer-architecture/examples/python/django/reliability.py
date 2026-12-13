@@ -7,7 +7,7 @@ class ProviderWebhookView(APIView):
 
     def post(self, request):
         delivery = webhook_delivery_service.register(
-            provider="chargebee",
+            provider="subscription-provider",
             headers=request.headers,
             raw_body=request.body,
         )

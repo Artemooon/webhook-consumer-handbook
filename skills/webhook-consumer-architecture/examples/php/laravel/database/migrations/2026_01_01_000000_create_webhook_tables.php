@@ -8,8 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('chargebee_deliveries', function (Blueprint $table) {
-            $table->text('event_id')->primary();
+        Schema::create('webhook_deliveries', function (Blueprint $table) {
+            $table->text('source');
+            $table->text('event_id');
+            $table->primary(['source', 'event_id']);
             $table->text('subscription_id');
             $table->text('subscription_status');
             $table->bigInteger('resource_version');
@@ -18,8 +20,10 @@ return new class extends Migration
             $table->timestampTz('completed_at')->nullable();
         });
 
-        Schema::create('chargebee_subscription_status', function (Blueprint $table) {
-            $table->text('subscription_id')->primary();
+        Schema::create('webhook_subscription_status', function (Blueprint $table) {
+            $table->text('source');
+            $table->text('subscription_id');
+            $table->primary(['source', 'subscription_id']);
             $table->text('status');
             $table->bigInteger('resource_version');
         });
@@ -27,7 +31,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('chargebee_subscription_status');
-        Schema::dropIfExists('chargebee_deliveries');
+        Schema::dropIfExists('webhook_subscription_status');
+        Schema::dropIfExists('webhook_deliveries');
     }
 };

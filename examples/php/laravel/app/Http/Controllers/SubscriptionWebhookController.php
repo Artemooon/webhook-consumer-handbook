@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Webhooks\ChargebeeAdapter;
+use App\Webhooks\SubscriptionProviderAdapter;
 use App\Webhooks\SubscriptionInbox;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -10,9 +10,9 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class ChargebeeWebhookController
+final class SubscriptionWebhookController
 {
-    public function __invoke(Request $request, ChargebeeAdapter $adapter, SubscriptionInbox $inbox): Response
+    public function __invoke(Request $request, SubscriptionProviderAdapter $adapter, SubscriptionInbox $inbox): Response
     {
         $event = $adapter->snapshot($request);
         if ($event === null) {

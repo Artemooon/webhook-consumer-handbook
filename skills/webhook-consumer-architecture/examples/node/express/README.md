@@ -1,5 +1,9 @@
 # Node.js / Express
 
+The example assumes Basic authentication, a stable event ID and a version
+that increases per subscription. Adapt these to your sender's contract.
+If events lack an ordering key, reconcile with the authoritative record.
+
 Mount the route on an Express 5 app running Node.js 22 or later, before any
 body parser. Supply configured credentials and an autocommit `pg.Pool`.
 
@@ -8,18 +12,18 @@ const { mountWebhook } = require('./reliability');
 
 mountWebhook(app, {
   username, password, db,
-  eventTypes: new Map([['subscription_changed', 'subscription.updated']]),
+  eventTypes: new Map([['subscription.updated', 'subscription.snapshot']]),
 });
 ```
 
-Send the subscription in Chargebee's event envelope. For example:
+Send the subscription in the fictional provider's envelope to `POST /webhooks/subscriptions`:
 
 ```json
-{"id":"evt_demo","event_type":"subscription_changed","content":{"subscription":{"id":"sub_demo","customer_id":"cust_demo","status":"active","resource_version":1700000000000}}}
+{"id":"evt_demo","event_type":"subscription.updated","content":{"id":"sub_demo","customer_id":"cust_demo","status":"active","version":18}}
 ```
 
 This status projection requires a positive, safely representable integer
-`resource_version`. A mapped event missing a usable version receives HTTP 400.
+`version`. A mapped event missing a usable version receives HTTP 400.
 Reconcile such events from an authoritative subscription snapshot before replay.
 
 Use a PostgreSQL inbox with a generated `id` primary key, `provider`, `event_id`, `raw_body`,

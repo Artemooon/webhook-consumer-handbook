@@ -9,13 +9,14 @@ Use this skill when working on webhook consumers that should follow the patterns
 
 Start with [README.md](./README.md). Use it as the source of truth for the design goals and the processing model.
 
-Use the examples folder when the user wants concrete code patterns:
+Before implementing or reviewing a consumer, identify the project's language, framework, storage and job runner. Open the matching example below and read the source files for the behavior you are changing. If the stack differs, choose the closest pattern.
 
 - [examples/python/django](./examples/python/django/README.md)
 - [examples/java/spring](./examples/java/spring/README.md)
 - [examples/go/net-http](./examples/go/net-http/README.md)
 - [examples/node/express](./examples/node/express/README.md)
 - [examples/php/laravel](./examples/php/laravel/README.md)
+- [examples/csharp/aspnet-core](./examples/csharp/aspnet-core/README.md)
 
 ## Core Model
 
@@ -77,11 +78,3 @@ Write like an experienced backend developer explaining the topic to another deve
 - Prefer concrete wording over generic abstractions.
 - Do not over-explain obvious ideas.
 - When possible, say the same thing in fewer words.
-
-## Example Routing
-
-Use the Django examples for reusable authentication classes, DTO normalization, and request-to-worker flows.
-
-Use the Spring examples for interface-driven adapters, transport DTOs, and transaction boundaries.
-
-Use the Go examples for explicit handler pipelines, storage-backed idempotency, and standard `net/http` request handling.

@@ -6,14 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use LogicException;
 
-final class ChargebeeAdapter
+final class SubscriptionProviderAdapter
 {
     public function snapshot(Request $request): ?SubscriptionSnapshot
     {
-        $username = config('chargebee.username');
-        $password = config('chargebee.password');
+        $username = config('subscriptions.username');
+        $password = config('subscriptions.password');
         if (!is_string($username) || $username === '' || !is_string($password) || $password === '') {
-            throw new LogicException('Configure Chargebee webhook credentials.');
+            throw new LogicException('Configure subscription provider webhook credentials.');
         }
         if (!hash_equals($username, (string) $request->getUser())
             || !hash_equals($password, (string) $request->getPassword())) {
@@ -29,17 +29,17 @@ final class ChargebeeAdapter
             'id' => ['required', 'string'],
             'event_type' => ['required', 'string'],
         ])->passes(), 400);
-        if ($body['event_type'] !== 'subscription_changed') {
+        if ($body['event_type'] !== 'subscription.updated') {
             return null;
         }
 
-        $subscription = $body['content']['subscription'] ?? null;
+        $subscription = $body['content'] ?? null;
         abort_unless(is_array($subscription) && Validator::make($subscription, [
             'id' => ['required', 'string'],
             'customer_id' => ['required', 'string'],
             'status' => ['required', 'string'],
         ])->passes(), 400);
-        $version = $subscription['resource_version'] ?? null;
+        $version = $subscription['version'] ?? null;
         abort_unless(is_int($version) && $version > 0 && $version <= 9007199254740991, 400);
 
         return new SubscriptionSnapshot(

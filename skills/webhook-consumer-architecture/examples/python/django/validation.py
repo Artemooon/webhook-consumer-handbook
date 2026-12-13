@@ -23,7 +23,7 @@ def normalize_subscription_event(data: dict, event_id: str, event_type: str) -> 
     payload = ProviderSubscriptionPayload.model_validate(data)
 
     return NormalizedWebhookEvent(
-        provider="chargebee",
+        provider="subscription-provider",
         event_id=event_id,
         event_type=event_type,
         resource_id=payload.id,
